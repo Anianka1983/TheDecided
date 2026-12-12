@@ -1154,6 +1154,7 @@ footer a{color:rgba(253,249,245,.75)}
     <h2>Your application has been received</h2>
     <p>Thank you for taking the time. Every application is read personally, and we will be in contact within five working days, whatever the answer.</p>
     <p>If you are accepted, the next step is a 30-minute call, arranged at a time that suits you.</p>
+    <p id="photo-fail-note" style="display:none"><strong>One thing to check:</strong> some of your photographs may not have uploaded. Please email them to hello@sparkedconnection.com and we will add them to your application.</p>
   </div>
 </div>
 
@@ -1182,6 +1183,7 @@ footer a{color:rgba(253,249,245,.75)}
   const submitBtn = document.getElementById('submit-btn');
   const errorSummary = document.getElementById('error-summary');
   let selectedPhotos = [];
+  let failedPhotos = [];
 
   /* ---------- age from date of birth ---------- */
   const dobInput = document.getElementById('dob-input');
@@ -1435,17 +1437,59 @@ footer a{color:rgba(253,249,245,.75)}
     const { id, upload_token } = await res.json();
 
     if (photoFiles && photoFiles.length > 0 && id) {
-      const photoForm = new FormData();
-      photoForm.append('client_id', id);
-      photoForm.append('upload_token', upload_token || '');
-      photoFiles.forEach(file => photoForm.append('file', file));
-      try {
-        await fetch(CRM_PHOTOS_ENDPOINT, { method: 'POST', body: photoForm });
-      } catch (err) {
-        console.error('CRM photo upload failed:', err);
+      // Photos go one at a time, shrunk first. Sending all six phone photos in a
+      // single request can exceed the host's request-size limit (about 4.5 MB),
+      // which rejects the whole upload. Every response is checked, and a photo
+      // that fails is retried once and then reported on the success screen.
+      for (const original of photoFiles) {
+        const file = await shrinkPhoto(original);
+        let ok = false;
+        for (let attempt = 0; attempt < 2 && !ok; attempt++) {
+          try {
+            const photoForm = new FormData();
+            photoForm.append('client_id', id);
+            photoForm.append('upload_token', upload_token || '');
+            photoForm.append('file', file, file.name);
+            const pr = await fetch(CRM_PHOTOS_ENDPOINT, { method: 'POST', body: photoForm });
+            if (pr.ok) { ok = true; }
+            else {
+              let d = ''; try { d = await pr.text(); } catch (_) {}
+              console.error('CRM photo upload rejected:', original.name, pr.status, d);
+            }
+          } catch (err) {
+            console.error('CRM photo upload failed:', original.name, err);
+          }
+        }
+        if (!ok) failedPhotos.push(original.name);
       }
     }
     return true;
+  }
+
+  /* Resize to max 1600px on the long edge and re-encode as JPEG (~0.85).
+     Falls back to the original file if the browser cannot decode it. */
+  async function shrinkPhoto(file){
+    try {
+      const MAX = 1600;
+      const bmp = await createImageBitmap(file);
+      const scale = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
+      if (scale === 1 && file.size < 1.5 * 1024 * 1024 && file.type === 'image/jpeg') { bmp.close && bmp.close(); return file; }
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bmp.width * scale);
+      canvas.height = Math.round(bmp.height * scale);
+      canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      bmp.close && bmp.close();
+      let blob = null;
+      for (const q of [0.85, 0.7, 0.55]) {
+        blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', q));
+        if (blob && blob.size < 3.5 * 1024 * 1024) break;
+      }
+      if (!blob) return file;
+      return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+    } catch (err) {
+      console.error('Could not resize photo, sending original:', file.name, err);
+      return file;
+    }
   }
 
   /* ---------- submit ---------- */
@@ -1471,6 +1515,11 @@ footer a{color:rgba(253,249,245,.75)}
       errorSummary.textContent = 'Something went wrong sending your application. Please try again, or email hello@sparkedconnection.com and we will sort it out.';
       errorSummary.classList.add('show');
       return;
+    }
+
+    if (failedPhotos.length > 0) {
+      const note = document.getElementById('photo-fail-note');
+      if (note) note.style.display = 'block';
     }
 
     form.style.display = 'none';

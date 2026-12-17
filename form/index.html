@@ -487,6 +487,18 @@ footer a{color:rgba(253,249,245,.75)}
       </div>
 
       <div class="field">
+        <label>Would you consider a match who lives abroad? <span class="req">*</span>
+          <span class="hint">Some members are happy to meet someone in another country. Tell us where you stand.</span>
+        </label>
+        <select name="open_to_abroad" required>
+          <option value="">Select</option>
+          <option>Yes - I am open to matches abroad</option>
+          <option>Possibly - it depends on the person</option>
+          <option>No - I would prefer someone in the UK</option>
+        </select>
+      </div>
+
+      <div class="field">
         <label>Ethnicity <span class="opt">(Optional)</span>
           <span class="hint">Only used where a member has told us it matters to them. Leave blank if you would rather not say.</span>
         </label>
@@ -968,7 +980,7 @@ footer a{color:rgba(253,249,245,.75)}
 
       <div class="field">
         <label>Anything else that would help us picture the right person? <span class="opt">(Optional)</span></label>
-        <textarea name="match_notes"></textarea>
+        <textarea name="match_notes" placeholder="Anything about the person you would like to meet that the questions above have not covered: qualities, lifestyle, where they live (including abroad), anything at all."></textarea>
       </div>
     </div>
 
@@ -1248,8 +1260,15 @@ footer a{color:rgba(253,249,245,.75)}
   const photoInput = document.getElementById('photo-input');
   const photoList = document.getElementById('photo-list');
   photoInput.addEventListener('change', function(){
-    selectedPhotos = Array.from(this.files).slice(0, 6);
+    const chosen = Array.from(this.files);
+    selectedPhotos = chosen.slice(0, 6);
     photoList.innerHTML = '';
+    if (chosen.length > 6) {
+      const warn = document.createElement('span');
+      warn.className = 'photo-chip';
+      warn.textContent = 'You chose ' + chosen.length + '. Only the first six will be sent.';
+      photoList.appendChild(warn);
+    }
     selectedPhotos.forEach(f => {
       const chip = document.createElement('span');
       chip.className = 'photo-chip';
@@ -1416,8 +1435,16 @@ footer a{color:rgba(253,249,245,.75)}
     // itself with Turnstile, an origin allowlist, rate limiting and a honeypot.
     const turnstileToken = document.querySelector('[name="cf-turnstile-response"]')?.value || '';
 
+    // The CRM schema is not known to accept new keys, so the abroad answer
+    // travels to it inside match_notes (a field it already stores).
+    const { open_to_abroad, ...payloadForCrm } = payload;
+    if (open_to_abroad) {
+      payloadForCrm.match_notes = ('Open to matches abroad: ' + open_to_abroad + '.' +
+        (payloadForCrm.match_notes ? '\n\n' + payloadForCrm.match_notes : ''));
+    }
+
     const crmPayload = {
-      ...payload,
+      ...payloadForCrm,
       turnstile_token: turnstileToken,
       form_rendered_at: FORM_RENDERED_AT,
       brand: 'The Decided'
@@ -1500,14 +1527,44 @@ footer a{color:rgba(253,249,245,.75)}
     submitBtn.disabled = true;
     submitBtn.textContent = 'Sending…';
 
-    const payload = normaliseSubmission(formDataToObject(new FormData(form)));
-    const results = { formbold:false, formspree:false, formsubmit:false, crm:false, googleSheets:false };
+    // Stop an accidental tab close from cutting the submission off half way.
+    const keepOpen = ev => { ev.preventDefault(); ev.returnValue = ''; };
+    window.addEventListener('beforeunload', keepOpen);
 
-    try { results.formbold  = await submitToFormBold(payload, selectedPhotos); } catch (err) { console.error(err); }
-    try { results.formspree = await submitToFormspree(payload); } catch (err) { console.error(err); }
-    try { results.crm       = await submitToOurCRM(payload, selectedPhotos); } catch (err) { console.error(err); }
-    try { results.formsubmit = await submitBackupToFormSubmit(payload); } catch (err) { console.error(err); }
-    try { results.googleSheets = await submitBackupToGoogleSheets(payload); } catch (err) { console.error(err); }
+    const payload = normaliseSubmission(formDataToObject(new FormData(form)));
+    failedPhotos = [];
+
+    // Shrink once, up front. FormBold's plan stores at most 5 files of 10 MB each and
+    // silently discards the WHOLE submission (text included) if either limit is passed.
+    const photos = [];
+    for (const f of selectedPhotos) photos.push(await shrinkPhoto(f));
+    const formboldPhotos = photos.slice(0, 5);
+
+    // Extra context for the notification copies only (not sent to the CRM, whose schema
+    // we cannot see). Lets a missing-photo complaint be checked against what was sent.
+    const diag = {
+      photos_selected: selectedPhotos.length,
+      photos_names: selectedPhotos.map(f => f.name).join(', '),
+      photos_sent_to_formbold: formboldPhotos.length,
+      photos_total_mb: (photos.reduce((n, f) => n + f.size, 0) / 1048576).toFixed(2),
+      browser: navigator.userAgent
+    };
+    const payloadWithDiag = Object.assign({}, payload, diag);
+
+    // All text channels start together, so a closed or locked phone cannot stop
+    // the later ones from firing.
+    const settled = await Promise.allSettled([
+      submitToFormBold(payloadWithDiag, formboldPhotos),
+      submitToFormspree(payloadWithDiag),
+      submitToOurCRM(payload, photos),
+      submitBackupToFormSubmit(payloadWithDiag),
+      submitBackupToGoogleSheets(payload)
+    ]);
+    settled.forEach(r => { if (r.status === 'rejected') console.error(r.reason); });
+    const ok = settled.map(r => r.status === 'fulfilled' && r.value === true);
+    const results = { formbold: ok[0], formspree: ok[1], crm: ok[2], formsubmit: ok[3], googleSheets: ok[4] };
+
+    window.removeEventListener('beforeunload', keepOpen);
 
     if (!results.formbold && !results.formspree && !results.formsubmit && !results.crm && !results.googleSheets) {
       submitBtn.disabled = false;
@@ -1517,7 +1574,7 @@ footer a{color:rgba(253,249,245,.75)}
       return;
     }
 
-    if (failedPhotos.length > 0) {
+    if (failedPhotos.length > 0 || (selectedPhotos.length > 0 && !results.crm)) {
       const note = document.getElementById('photo-fail-note');
       if (note) note.style.display = 'block';
     }

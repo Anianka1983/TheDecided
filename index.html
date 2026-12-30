@@ -176,7 +176,21 @@ p:last-child{margin-bottom:0}
   .hero .abia{order:5;align-self:center;margin:1.4rem 0 0}
   .hero .eligibar{order:6;width:100%}
 }
-.hero h1{color:var(--cream);max-width:15ch;text-shadow:0 2px 20px rgba(20,31,53,.6),0 1px 4px rgba(20,31,53,.5)}
+/* video banner: the full frame sits behind the words and fades into navy */
+.hero-media{bottom:auto;height:56.25vw;max-height:100%}
+.hero-media img,.hero-media video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+.hero-media::after{z-index:1;background:linear-gradient(to bottom,rgba(20,31,53,0) 70%,var(--navy) 100%),linear-gradient(to right,rgba(20,31,53,.76) 0%,rgba(20,31,53,.62) 38%,rgba(20,31,53,.2) 62%,rgba(20,31,53,0) 80%)}
+.hero-pause{position:absolute;right:1rem;top:calc(56.25vw - 4.5rem);z-index:2;background:rgba(20,31,53,.7);color:var(--cream);border:1px solid rgba(253,249,245,.45);border-radius:999px;padding:.45rem .95rem;font:500 .72rem var(--body),sans-serif;cursor:pointer}
+.hero-pause[hidden]{display:none}
+@media(max-width:999px){
+  /* phones: words start over the lower part of the video, faces stay clear */
+  .hero{padding-top:0;min-height:0}
+  .hero-media{position:relative;inset:auto;height:auto;aspect-ratio:4/3;max-height:70vh;width:100%;margin-bottom:-5.5rem}
+  .hero-media img{object-position:center}
+  .hero-media::after{background:linear-gradient(to bottom,rgba(20,31,53,0) 45%,rgba(30,49,83,.6) 72%,var(--navy) 100%)}
+  .hero-pause{top:.8rem}
+}
+.hero h1{color:var(--cream);max-width:7.16em;text-shadow:0 2px 20px rgba(20,31,53,.6),0 1px 4px rgba(20,31,53,.5)}
 .hero h1 em{font-style:italic;color:var(--gold)}
 .hero .lede{font-size:clamp(1.05rem,1.55vw,1.22rem);color:rgba(253,249,245,.84);max-width:42ch;margin-top:2.1rem;line-height:1.6;text-shadow:0 1px 14px rgba(20,31,53,.55)}
 .hero .actions{display:flex;flex-wrap:wrap;gap:.85rem;margin-top:2.6rem}
@@ -671,10 +685,12 @@ footer a:hover,footer a:focus-visible{color:var(--cream)}
   <section class="hero grain">
     <div class="hero-media">
       <picture>
-        <source media="(max-width: 760px)" srcset="/images/banner-mobile.jpg" width="1000" height="1800">
-        <img src="/images/banner.jpg" alt="" width="2000" height="1255" fetchpriority="high">
+        <source media="(max-width: 999px)" srcset="/images/hero-phone-poster.jpg" width="960" height="720">
+        <img src="/images/hero-poster.jpg" alt="" width="1280" height="720" fetchpriority="high">
       </picture>
+      <video id="heroVideo" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
     </div>
+    <button type="button" class="hero-pause" id="heroPause" hidden>Pause video</button>
     <div class="wrap">
       <a class="badge reveal" href="https://www.sparkedconnection.com" target="_blank" rel="noopener">
         <span class="badge-label">In partnership with</span>
@@ -1134,5 +1150,19 @@ footer a:hover,footer a:focus-visible{color:var(--cream)}
 })();
 </script>
 
+<script>
+(function(){
+  var v=document.getElementById('heroVideo'),b=document.getElementById('heroPause');
+  var c=navigator.connection;
+  if(!v||matchMedia('(prefers-reduced-motion: reduce)').matches||(c&&c.saveData)){if(v)v.remove();return;}
+  v.muted=true;
+  v.src=matchMedia('(max-width: 999px)').matches?'/images/hero-phone.mp4':'/images/hero.mp4';
+  function label(){b.textContent=v.paused?'Play video':'Pause video';}
+  v.addEventListener('play',label);v.addEventListener('pause',label);
+  b.addEventListener('click',function(){if(v.paused){v.play();}else{v.pause();}});
+  b.hidden=false;
+  var p=v.play();if(p&&p.catch){p.catch(label);}
+})();
+</script>
 </body>
 </html>

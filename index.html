@@ -172,20 +172,19 @@ p:last-child{margin-bottom:0}
   .hero .badge{order:1}
   .hero h1{order:2}
   .hero .lede{order:3}
-  .hero .actions{order:4;width:100%}
-  .hero .abia{order:5;align-self:center;margin:1.4rem 0 0}
-  .hero .eligibar{order:6;width:100%}
+  .hero .hero-row{order:4;width:100%;flex-direction:column;align-items:stretch;margin-top:2rem}
+  .hero .hero-row .abia{align-self:center}
 }
 /* video banner: the full frame sits behind the words and fades into navy */
-.hero-media{bottom:auto;height:56.25vw;max-height:100%}
+.hero-media{bottom:auto;height:56.25vw;max-height:100%;-webkit-mask-image:linear-gradient(to bottom,#000 70%,transparent);mask-image:linear-gradient(to bottom,#000 70%,transparent)}
 .hero-media img,.hero-media video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;display:block}
-.hero-media::after{z-index:1;background:linear-gradient(to bottom,rgba(20,31,53,0) 70%,var(--navy) 100%),linear-gradient(to right,rgba(20,31,53,.76) 0%,rgba(20,31,53,.62) 38%,rgba(20,31,53,.2) 62%,rgba(20,31,53,0) 80%)}
-.hero-pause{position:absolute;right:1rem;top:calc(56.25vw - 4.5rem);z-index:2;background:rgba(20,31,53,.7);color:var(--cream);border:1px solid rgba(253,249,245,.45);border-radius:999px;padding:.45rem .95rem;font:500 .72rem var(--body),sans-serif;cursor:pointer}
+.hero-media::after{z-index:1;background:linear-gradient(to right,rgba(20,31,53,.76) 0%,rgba(20,31,53,.62) 38%,rgba(20,31,53,.2) 62%,rgba(20,31,53,0) 80%)}
+.hero-pause{position:absolute;right:1rem;top:calc(min(56.25vw,100%) - 4.5rem);z-index:2;background:rgba(20,31,53,.7);color:var(--cream);border:1px solid rgba(253,249,245,.45);border-radius:999px;padding:.45rem .95rem;font:500 .72rem var(--body),sans-serif;cursor:pointer}
 .hero-pause[hidden]{display:none}
 @media(max-width:999px){
   /* phones: words start over the lower part of the video, faces stay clear */
   .hero{padding-top:0;min-height:0}
-  .hero-media{position:relative;inset:auto;height:auto;aspect-ratio:4/3;max-height:70vh;width:100%;margin-bottom:-5.5rem}
+  .hero-media{position:relative;inset:auto;height:auto;aspect-ratio:4/3;max-height:70vh;width:100%;margin-bottom:-5.5rem;-webkit-mask-image:linear-gradient(to bottom,#000 55%,transparent);mask-image:linear-gradient(to bottom,#000 55%,transparent)}
   .hero-media img{object-position:center}
   .hero-media::after{background:linear-gradient(to bottom,rgba(20,31,53,0) 45%,rgba(30,49,83,.6) 72%,var(--navy) 100%)}
   .hero-pause{top:.8rem}
@@ -197,18 +196,17 @@ p:last-child{margin-bottom:0}
 .hero .actions .btn,.closing .btn{padding:1.05rem 2.4rem;text-align:center}
 .hero .actions .btn-rose,.closing .btn-rose{min-width:16rem;font-size:.95rem}
 
-.eligibar{margin-top:clamp(3rem,6vw,4.8rem);display:grid;gap:0;background:rgba(20,31,53,.66);border-radius:.85rem;padding:.3rem 1.5rem;border-top:1px solid rgba(230,169,97,.4)}
-@media(min-width:860px){.eligibar{grid-template-columns:repeat(2,1fr)}}
-.elig{padding:1.6rem 0;border-bottom:1px solid rgba(253,249,245,.14)}
-.elig:last-child{border-bottom:none}
+.both{background:var(--cream);padding:clamp(2.4rem,5vw,3.6rem) 0;border-bottom:1px solid var(--rule)}
+.eligibar{display:grid}
+.elig{padding:1.5rem 0;text-align:center}
+.elig+.elig{border-top:1px solid var(--rose)}
 @media(min-width:860px){
-  .elig{padding:1.7rem 2rem;border-bottom:none;border-right:1px solid rgba(253,249,245,.14)}
-  .elig:last-child{border-right:none}
-  .elig:first-child{padding-left:0}
-  .elig:last-child{padding-right:0}
+  .eligibar{grid-template-columns:repeat(2,1fr)}
+  .elig{padding:0 3rem}
+  .elig+.elig{border-top:0;border-left:1px solid var(--rose)}
 }
-.elig h3{font-size:1.2rem;color:var(--gold);text-shadow:0 1px 14px rgba(20,31,53,.7),0 1px 3px rgba(20,31,53,.6)}
-.elig p{font-size:.9rem;line-height:1.58;color:rgba(253,249,245,.72);margin-top:.5rem;text-shadow:0 1px 10px rgba(20,31,53,.5)}
+.elig h3{font-size:clamp(1.8rem,3vw,2.4rem);color:var(--navy)}
+.elig p{font-size:.95rem;line-height:1.6;color:var(--ink-soft);max-width:30rem;margin:.6rem auto 0}
 
 .abia{
   display:inline-flex;flex-direction:column;align-items:center;gap:.6rem;
@@ -228,7 +226,11 @@ p:last-child{margin-bottom:0}
   transform:translateY(-2px);
 }
 @media(max-width:999px){.abia img{width:5.6rem;height:5.6rem}}
-@media(min-width:761px){.abia{margin-left:3rem}}
+.hero-row{display:flex;flex-wrap:wrap;align-items:center;gap:1.4rem 2rem;margin-top:2.6rem}
+.hero .hero-row .actions{margin-top:0}
+.hero-row .abia{flex-direction:row;gap:.8rem;margin:0}
+.hero-row .abia img{width:5.4rem;height:5.4rem}
+.hero-row .abia span{text-align:left;max-width:10rem}
 .badge{display:inline-flex;align-items:center;gap:.95rem;margin:0 0 2.2rem;text-decoration:none;width:max-content}
 .badge-label{font-size:.68rem;letter-spacing:.17em;text-transform:uppercase;color:rgba(253,249,245,.72);transition:color .18s}
 .badge:hover .badge-label,.badge:focus-visible .badge-label{color:var(--cream)}
@@ -698,6 +700,7 @@ footer a:hover,footer a:focus-visible{color:var(--cream)}
       </a>
       <h1 class="reveal d1">Introductions for childfree people whose minds are <em>already</em> made up.</h1>
       <p class="lede reveal d2">A human-led introductions service for adults in the UK who have made a settled, permanent decision not to have children. Every applicant is interviewed by a person before they join, and not everyone is accepted.</p>
+      <div class="hero-row">
       <div class="actions reveal d3">
         <a class="btn btn-rose" href="/form/">Join free</a>
         <a class="btn btn-line" href="#how">How the vetting works</a>
@@ -707,9 +710,14 @@ footer a:hover,footer a:focus-visible{color:var(--cream)}
         <img src="/images/abia-badge.svg" alt="" width="154" height="154" aria-hidden="true">
         <span>ABIA registered &amp; approved</span>
       </a>
+      </div>
 
+    </div>
+  </section>
 
-      <div class="eligibar reveal d4">
+  <section class="both" aria-label="Childfree and childless">
+    <div class="wrap">
+      <div class="eligibar">
         <div class="elig">
           <h3>Childfree</h3>
           <p>You decided against having children and have not wavered since. This is most of our membership.</p>
